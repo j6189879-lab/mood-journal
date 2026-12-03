@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Mood Journal · 情绪日记</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.staticfile.org/echarts/5.4.3/echarts.min.js"></script>
   <style>
     :root { color-scheme: light; }
     body {
@@ -82,7 +83,7 @@
     </main>
 
     <!-- ===== 时光轴页 ===== -->
-    <main id="view-timeline" class="flex-1 px-5 pt-10 pb-28 hidden">
+    <main id="view-timeline" class="flex-1 flex flex-col px-5 pt-10 pb-28" style="display:none">
       <p class="text-xs tracking-widest text-[#B3ABA5] mb-2">TIMELINE</p>
       <h1 class="text-2xl font-semibold leading-snug">走过的每一天</h1>
       <p class="mt-1 text-sm text-[#A8A29E]">每一次记录，都是对自己的看见。</p>
@@ -92,6 +93,48 @@
       <div id="empty-state" class="hidden mt-16 text-center">
         <div class="text-4xl">🫧</div>
         <p class="mt-3 text-[#A8A29E] text-sm">还没有记录，慢慢来。</p>
+      </div>
+    </main>
+
+    <!-- ===== 洞察页 ===== -->
+    <main id="view-insight" class="flex-1 flex flex-col px-5 pt-10 pb-28" style="display:none">
+      <p class="text-xs tracking-widest text-[#B3ABA5] mb-2">INSIGHT</p>
+      <p id="healing-text" class="text-[15px] leading-relaxed text-[#6B5F5A]"></p>
+
+      <div id="insight-empty" class="hidden mt-16 text-center">
+        <div class="text-4xl">🌱</div>
+        <p class="mt-3 text-[#A8A29E] text-sm">记录几次之后，这里会浮现你的情绪轨迹。</p>
+      </div>
+
+      <div id="insight-content" class="hidden">
+        <!-- 模块一：情绪日历 -->
+        <section class="mt-8">
+          <h2 class="text-sm font-medium text-[#6B5F5A]">情绪日历</h2>
+          <p class="text-xs text-[#A8A29E] mt-1">最近 30 天 · 愉悦度</p>
+          <div id="calendar" class="grid grid-cols-7 gap-1.5 mt-3"></div>
+          <div class="flex items-center gap-1.5 mt-3 text-[11px] text-[#A8A29E]">
+            <span>低</span>
+            <span class="w-3 h-3 rounded-[3px]" style="background:#A890BF"></span>
+            <span class="w-3 h-3 rounded-[3px]" style="background:#C3AFCF"></span>
+            <span class="w-3 h-3 rounded-[3px]" style="background:#E6DEDA"></span>
+            <span class="w-3 h-3 rounded-[3px]" style="background:#E0BDBD"></span>
+            <span class="w-3 h-3 rounded-[3px]" style="background:#D3A0A0"></span>
+            <span>高</span>
+          </div>
+        </section>
+
+        <!-- 模块二：情绪波动 -->
+        <section class="mt-8">
+          <h2 class="text-sm font-medium text-[#6B5F5A]">情绪波动</h2>
+          <p class="text-xs text-[#A8A29E] mt-1">最近 14 天</p>
+          <div id="line-chart" class="mt-3 w-full" style="height:220px"></div>
+        </section>
+
+        <!-- 模块三：情绪关键词 -->
+        <section class="mt-8">
+          <h2 class="text-sm font-medium text-[#6B5F5A]">情绪关键词</h2>
+          <div id="keywords" class="flex flex-wrap gap-2.5 mt-3"></div>
+        </section>
       </div>
     </main>
 
@@ -110,6 +153,12 @@
             <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" />
           </svg>
           <span class="text-[11px]">时光轴</span>
+        </button>
+        <button data-tab="insight" class="tab flex-1 flex flex-col items-center gap-0.5 py-3">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l5-6 4 2 6-7" /><circle cx="17" cy="6" r="1.5" />
+          </svg>
+          <span class="text-[11px]">洞察</span>
         </button>
       </div>
     </nav>
@@ -184,6 +233,13 @@
       '收好了。这一刻的你，值得被温柔对待。',
       '记下了。谢谢你愿意面对自己的感受。',
     ];
+    const HEALING_TEXTS = [
+      '这是你近期的情绪底片，无论深浅，都是你走过的路。',
+      '每一种情绪，都是你内心的一次呼吸。',
+      '回头看时，会发现你比想象中更懂自己。',
+      '情绪没有好坏，它们只是在提醒你：你在乎。',
+    ];
+    const STOP_CHARS = new Set('的了是我你他她它们这那不有和也很都就才还又会能要到去说想看自己把被对从与及或但只个些没上下中小来进出前后左右吗呢吧啊呀哦再又最更太挺真非特别比较有点什么怎么为何每回次个位今天明昨现已正该因为所以果然但是虽然于'.split(''));
 
     /* ============ 工具 ============ */
     const $ = (s) => document.querySelector(s);
@@ -217,6 +273,7 @@
     let currentStep = 1;        // 1 | 2 | 3
     let activeCategory = null;  // 选中的大类
     let selectedTag = null;     // 选中的细分标签 { category, tag }
+    let insightChart = null;    // ECharts 实例
 
     /* ============ 第 1 屏：四象限 ============ */
     function renderQuadrants() {
@@ -402,21 +459,179 @@
       renderTimeline();
     });
 
+    /* ============ 洞察页 ============ */
+    function renderInsight() {
+      $('#healing-text').textContent = HEALING_TEXTS[Math.floor(Math.random() * HEALING_TEXTS.length)];
+      const entries = loadEntries();
+      if (entries.length === 0) {
+        $('#insight-empty').classList.remove('hidden');
+        $('#insight-content').classList.add('hidden');
+        return;
+      }
+      $('#insight-empty').classList.add('hidden');
+      $('#insight-content').classList.remove('hidden');
+      renderCalendar(entries);
+      renderKeywords(entries);
+      renderLineChart(entries);
+    }
+
+    function colorForValence(v) {
+      if (v == null) return '#EFECE9';
+      if (v >= 2) return '#D3A0A0';
+      if (v >= 0.5) return '#E0BDBD';
+      if (v >= -0.5) return '#E6DEDA';
+      if (v >= -2) return '#C3AFCF';
+      return '#A890BF';
+    }
+
+    function renderCalendar(entries) {
+      const wrap = $('#calendar');
+      wrap.innerHTML = '';
+      const days = 30;
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const byDay = {};
+      entries.forEach((e) => {
+        const d = new Date(e.timestamp); d.setHours(0, 0, 0, 0);
+        const key = d.getTime();
+        if (!byDay[key]) byDay[key] = { sum: 0, n: 0 };
+        byDay[key].sum += e.valence;
+        byDay[key].n += 1;
+      });
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(today); d.setDate(d.getDate() - i);
+        const key = d.getTime();
+        const rec = byDay[key];
+        const avg = rec ? rec.sum / rec.n : null;
+        const cell = document.createElement('div');
+        cell.className = 'rounded-[4px] aspect-square';
+        cell.style.background = colorForValence(avg);
+        cell.title = `${d.getMonth() + 1}月${d.getDate()}日` + (avg == null ? '（无记录）' : `（愉悦 ${avg.toFixed(1)}）`);
+        wrap.appendChild(cell);
+      }
+    }
+
+    function renderKeywords(entries) {
+      const wrap = $('#keywords');
+      wrap.innerHTML = '';
+      const list = buildKeywords(entries);
+      if (list.length === 0) {
+        wrap.innerHTML = '<p class="text-sm text-[#A8A29E]">多写几句，这里会有更多关于你的词语。</p>';
+        return;
+      }
+      list.forEach(([word, count]) => {
+        const span = document.createElement('span');
+        const size = count >= 5 ? '18px' : count >= 4 ? '17px' : count >= 3 ? '16px' : count >= 2 ? '14px' : '13px';
+        const depth = Math.min(count, 6);
+        span.className = 'inline-flex items-center rounded-full px-4 py-1.5';
+        span.style.fontSize = size;
+        span.style.fontWeight = count >= 3 ? '600' : '500';
+        span.style.background = `rgba(179,160,192,${(0.22 + depth * 0.09).toFixed(2)})`;
+        span.style.color = '#5E4E70';
+        span.textContent = word;
+        wrap.appendChild(span);
+      });
+    }
+
+    function buildKeywords(entries) {
+      const freq = {};
+      entries.forEach((e) => { freq[e.tagLabel] = (freq[e.tagLabel] || 0) + 1; });
+      const noteText = entries.map((e) => e.note).filter(Boolean).join('');
+      const clean = noteText.replace(/[\s\d\p{P}\p{S}a-zA-Z]+/gu, '');
+      const noteFreq = {};
+      for (let i = 0; i < clean.length - 1; i++) {
+        const w = clean.slice(i, i + 2);
+        if (STOP_CHARS.has(w[0]) || STOP_CHARS.has(w[1])) continue;
+        noteFreq[w] = (noteFreq[w] || 0) + 1;
+      }
+      Object.entries(noteFreq).forEach(([w, c]) => {
+        if (c >= 2) freq[w] = (freq[w] || 0) + c;
+      });
+      return Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    }
+
+    function renderLineChart(entries) {
+      const el = $('#line-chart');
+      if (typeof echarts === 'undefined') {
+        el.innerHTML = '<p class="text-sm text-[#A8A29E] text-center pt-16">图表未能加载</p>';
+        return;
+      }
+      if (!insightChart) insightChart = echarts.init(el);
+      insightChart.setOption(buildLineOption(entries), true);
+      setTimeout(() => insightChart.resize(), 0);
+    }
+
+    function buildLineOption(entries) {
+      const days = 14;
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const byDay = {};
+      entries.forEach((e) => {
+        const d = new Date(e.timestamp); d.setHours(0, 0, 0, 0);
+        const key = d.getTime();
+        if (!byDay[key]) byDay[key] = { vs: 0, vn: 0, as: 0, an: 0 };
+        byDay[key].vs += e.valence; byDay[key].vn += 1;
+        byDay[key].as += e.arousal; byDay[key].an += 1;
+      });
+      const dates = [], valence = [], arousal = [];
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(today); d.setDate(d.getDate() - i);
+        const rec = byDay[d.getTime()];
+        dates.push(`${d.getMonth() + 1}/${d.getDate()}`);
+        valence.push(rec && rec.vn ? +(rec.vs / rec.vn).toFixed(1) : null);
+        arousal.push(rec && rec.an ? +(rec.as / rec.an).toFixed(1) : null);
+      }
+      const blue = '#93A8C4', pink = '#D6B0B0';
+      return {
+        grid: { left: 6, right: 6, top: 18, bottom: 22, containLabel: true },
+        xAxis: {
+          type: 'category', data: dates, boundaryGap: false,
+          axisLine: { show: false }, axisTick: { show: false },
+          axisLabel: { color: '#B3ABA5', fontSize: 10, interval: 'auto' },
+        },
+        yAxis: {
+          type: 'value', min: -4, max: 4,
+          axisLine: { show: false }, axisTick: { show: false },
+          axisLabel: { show: false }, splitLine: { show: false },
+        },
+        tooltip: { show: false },
+        series: [
+          {
+            name: '愉悦度', type: 'line', data: valence, smooth: true, symbol: 'none', connectNulls: true,
+            lineStyle: { width: 2, color: blue },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(147,168,196,0.25)' },
+              { offset: 1, color: 'rgba(147,168,196,0)' },
+            ]) },
+          },
+          {
+            name: '唤醒度', type: 'line', data: arousal, smooth: true, symbol: 'none', connectNulls: true,
+            lineStyle: { width: 2, color: pink },
+            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(214,176,176,0.25)' },
+              { offset: 1, color: 'rgba(214,176,176,0)' },
+            ]) },
+          },
+        ],
+      };
+    }
+
     /* ============ Tab 切换 ============ */
     const ACTIVE = '#8A7B72';
     function switchTab(tab) {
-      const isRecord = tab === 'record';
-      $('#view-record').classList.toggle('hidden', !isRecord);
-      $('#view-timeline').classList.toggle('hidden', isRecord);
+      $('#view-record').style.display = tab === 'record' ? 'flex' : 'none';
+      $('#view-timeline').style.display = tab === 'timeline' ? 'flex' : 'none';
+      $('#view-insight').style.display = tab === 'insight' ? 'flex' : 'none';
       document.querySelectorAll('.tab').forEach((b) => {
-        const active = b.dataset.tab === tab;
-        b.style.color = active ? ACTIVE : '#B3ABA5';
+        b.style.color = b.dataset.tab === tab ? ACTIVE : '#B3ABA5';
       });
-      if (!isRecord) renderTimeline();
+      if (tab === 'timeline') renderTimeline();
+      if (tab === 'insight') renderInsight();
+      window.scrollTo(0, 0);
     }
     document.querySelectorAll('.tab').forEach((b) => {
       b.addEventListener('click', () => switchTab(b.dataset.tab));
     });
+
+    window.addEventListener('resize', () => { if (insightChart) insightChart.resize(); });
 
     /* ============ 初始化 ============ */
     renderQuadrants();
