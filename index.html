@@ -52,7 +52,7 @@
         </button>
         <h1 class="text-2xl font-semibold leading-snug mt-2">再靠近一点</h1>
         <div id="category-chip" class="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium"></div>
-        <div id="sub-tags" class="flex flex-wrap gap-2.5 mt-6"></div>
+        <div id="sub-tags" class="mt-6 space-y-3"></div>
       </section>
 
       <!-- 第 3 屏：备注 + 记录 -->
@@ -144,7 +144,7 @@
     /* ============ 情绪词库（写死，含后台维度） ============ */
     // 大类 = 感觉与能量状态（氛围图标 + 维度），小类 = 具体情绪颗粒度
     const CATEGORIES = [
-      { id: 'la', emoji: '🌪️', title: '低愉悦 · 高唤醒', color: '#A3B1C6',
+      { id: 'la', emoji: '🌪️', title: '低愉悦 · 高唤醒', color: '#93A8C4',
         tags: [
           { label: '焦虑', emoji: '💭', valence: -3, arousal: 4 },
           { label: '烦躁', emoji: '😣', valence: -2, arousal: 3 },
@@ -152,7 +152,7 @@
           { label: '愤怒', emoji: '😤', valence: -4, arousal: 4 },
           { label: '压力大', emoji: '😮‍💨', valence: -2, arousal: 4 },
         ] },
-      { id: 'ha', emoji: '✨', title: '高愉悦 · 高唤醒', color: '#D4C4C4',
+      { id: 'ha', emoji: '✨', title: '高愉悦 · 高唤醒', color: '#D6B0B0',
         tags: [
           { label: '期待', emoji: '🌟', valence: 3, arousal: 3 },
           { label: '兴奋', emoji: '🤩', valence: 4, arousal: 4 },
@@ -160,7 +160,7 @@
           { label: '开心', emoji: '😄', valence: 4, arousal: 2 },
           { label: '激动', emoji: '🎉', valence: 4, arousal: 3 },
         ] },
-      { id: 'll', emoji: '🌧️', title: '低愉悦 · 低唤醒', color: '#C4B5BE',
+      { id: 'll', emoji: '🌧️', title: '低愉悦 · 低唤醒', color: '#B3A0C0',
         tags: [
           { label: '悲伤', emoji: '😢', valence: -4, arousal: -3 },
           { label: '疲惫', emoji: '🥱', valence: -2, arousal: -4 },
@@ -168,7 +168,7 @@
           { label: '迷茫', emoji: '🌫️', valence: -2, arousal: -2 },
           { label: '无助', emoji: '🫂', valence: -4, arousal: -2 },
         ] },
-      { id: 'hl', emoji: '🌿', title: '高愉悦 · 低唤醒', color: '#A3BFA8',
+      { id: 'hl', emoji: '🌿', title: '高愉悦 · 低唤醒', color: '#96BD9C',
         tags: [
           { label: '平静', emoji: '😌', valence: 2, arousal: -3 },
           { label: '满足', emoji: '☺️', valence: 3, arousal: -2 },
@@ -224,11 +224,15 @@
       wrap.innerHTML = '';
       CATEGORIES.forEach((cat) => {
         const b = document.createElement('button');
-        b.className = 'relative rounded-3xl p-5 min-h-[124px] text-left overflow-hidden transition-all duration-200 active:scale-[0.97] fade-in shadow-[0_8px_30px_-12px_rgba(0,0,0,0.10)]';
-        b.style.background = cat.color;
+        b.className = 'relative rounded-3xl p-5 aspect-square text-left overflow-hidden transition-all duration-200 active:scale-[0.97] fade-in';
+        b.style.background = `linear-gradient(135deg, ${hexToRgba(cat.color, 0.65)}, ${hexToRgba(cat.color, 0.40)})`;
+        b.style.border = '1px solid rgba(255,255,255,0.7)';
+        b.style.backdropFilter = 'blur(12px)';
+        b.style.webkitBackdropFilter = 'blur(12px)';
+        b.style.boxShadow = '0 8px 30px -12px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.65)';
         b.innerHTML = `
           <span class="text-3xl">${cat.emoji}</span>
-          <span class="block mt-2 text-[15px] font-semibold leading-snug" style="color:${darken(cat.color, 0.42)}">${cat.title}</span>
+          <span class="block mt-2 text-[15px] font-semibold leading-snug" style="color:${darken(cat.color, 0.45)}">${cat.title}</span>
         `;
         b.onclick = () => chooseCategory(cat);
         wrap.appendChild(b);
@@ -258,10 +262,13 @@
       if (!activeCategory) return;
       activeCategory.tags.forEach((tag) => {
         const b = document.createElement('button');
-        b.className = 'rounded-full px-4 py-2.5 text-[14px] transition-all duration-200 active:scale-[0.96] fade-in';
-        b.style.background = '#F1EDEA';
-        b.style.color = '#4A4642';
-        b.textContent = tag.label;
+        b.className = 'w-full flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition-all duration-200 active:scale-[0.98] fade-in';
+        b.style.background = '#FFFFFF';
+        b.style.boxShadow = '0 8px 30px -12px rgba(0,0,0,0.08)';
+        b.innerHTML = `
+          <span class="text-xl leading-none">${tag.emoji}</span>
+          <span class="text-[15px] font-medium text-[#4A4642]">${tag.label}</span>
+        `;
         b.onclick = () => chooseTag(tag);
         wrap.appendChild(b);
       });
